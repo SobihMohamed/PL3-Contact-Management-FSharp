@@ -7,7 +7,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<!-- Strict F# compilation order (TOP to BOTTOM) — DO NOT reorder without PR review -->
 		<Compile Include="Domain/Models.fs" />
 		<Compile Include="Domain/Validation.fs" />
 		<Compile Include="Services/AddDeleteService.fs" />
