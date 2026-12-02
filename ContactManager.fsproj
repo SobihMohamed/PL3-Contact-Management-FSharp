@@ -13,8 +13,8 @@
 		<Compile Include="Services/UpdateService.fs" />
 		<Compile Include="Services/SearchService.fs" />
 		<Compile Include="Infrastructure/JsonStorage.fs" />
+		<Compile Include="UI\MainForm.fs" />
 		<Compile Include="UI/ContactDialog.fs" />
-		<Compile Include="UI/MainForm.fs" />
 		<Compile Include="Program.fs" />
 	</ItemGroup>
 
