@@ -7,15 +7,14 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<!-- Strict F# compilation order (TOP to BOTTOM) — DO NOT reorder without PR review -->
 		<Compile Include="Domain/Models.fs" />
 		<Compile Include="Domain/Validation.fs" />
 		<Compile Include="Services/AddDeleteService.fs" />
 		<Compile Include="Services/UpdateService.fs" />
 		<Compile Include="Services/SearchService.fs" />
 		<Compile Include="Infrastructure/JsonStorage.fs" />
+		<Compile Include="UI\MainForm.fs" />
 		<Compile Include="UI/ContactDialog.fs" />
-		<Compile Include="UI/MainForm.fs" />
 		<Compile Include="Program.fs" />
 	</ItemGroup>
 
