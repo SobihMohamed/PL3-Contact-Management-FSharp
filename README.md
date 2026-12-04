@@ -6,3 +6,4 @@ A functional desktop Contact Management application built with **F# (.NET 10)** 
 ```bash
 dotnet build
 dotnet run
+```
