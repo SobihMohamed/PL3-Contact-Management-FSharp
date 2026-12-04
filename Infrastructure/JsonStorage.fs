@@ -4,6 +4,7 @@ open System.IO
 open System.Text.Json
 open ContactManager.Domain
 
+/// Serializes the ContactStore map into a formatted JSON file at the specified path.
 let saveContacts (filePath: string) (store: ContactStore) : Result<unit, string> =
     try
         let contactsList = store |> Map.values |> Seq.toList
@@ -14,6 +15,7 @@ let saveContacts (filePath: string) (store: ContactStore) : Result<unit, string>
     with ex ->
         Error (sprintf "Failed to save contacts: %s" ex.Message)
 
+/// Loads contacts from a JSON file into a ContactStore map, returning an empty map if the file does not exist.
 let loadContacts (filePath: string) : Result<ContactStore, string> =
     try
         if not (File.Exists(filePath)) then
