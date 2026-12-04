@@ -15,6 +15,19 @@ let saveContacts (filePath: string) (store: ContactStore) : Result<unit, string>
         Error (sprintf "Failed to save contacts: %s" ex.Message)
 
 let loadContacts (filePath: string) : Result<ContactStore, string> =
-    // TODO (Task 5 - feature/json-storage):
-    // Load JSON file into ContactStore (return Ok Map.empty if file doesn't exist)
-    Ok Map.empty
+    try
+        if not (File.Exists(filePath)) then
+            Ok Map.empty
+        else
+            let json = File.ReadAllText(filePath)
+            if System.String.IsNullOrWhiteSpace(json) then
+                Ok Map.empty
+            else
+                let contactsList = JsonSerializer.Deserialize<Contact list>(json)
+                let store =
+                    contactsList
+                    |> List.map (fun c -> c.Id, c)
+                    |> Map.ofList
+                Ok store
+    with ex ->
+        Error (sprintf "Failed to load contacts: %s" ex.Message)
