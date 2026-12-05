@@ -25,11 +25,12 @@ let loadContacts (filePath: string) : Result<ContactStore, string> =
             if System.String.IsNullOrWhiteSpace(json) then
                 Ok Map.empty
             else
-                let contactsList = JsonSerializer.Deserialize<Contact list>(json)
-                let store =
-                    contactsList
-                    |> List.map (fun c -> c.Id, c)
-                    |> Map.ofList
-                Ok store
+                match JsonSerializer.Deserialize<Contact[]>(json) |> Option.ofObj with
+                | None -> Ok Map.empty
+                | Some contacts ->
+                    contacts
+                    |> Array.map (fun c -> c.Id, c)
+                    |> Map.ofArray
+                    |> Ok
     with ex ->
         Error (sprintf "Failed to load contacts: %s" ex.Message)
