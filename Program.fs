@@ -1,15 +1,11 @@
 ﻿open System
 open System.Windows.Forms
-open ContactManager.UI.MainForm
+open ContactManager.UI
 
 [<STAThread>]
 [<EntryPoint>]
 let main _ =
-
     Application.EnableVisualStyles()
-
     Application.SetCompatibleTextRenderingDefault(false)
-
-    Application.Run(createMainForm (fun _ -> None))
-
+    Application.Run(MainForm.createMainForm ())
     0

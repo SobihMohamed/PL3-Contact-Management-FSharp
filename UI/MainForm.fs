@@ -7,8 +7,9 @@ open ContactManager.Domain
 open ContactManager.Services.AddDeleteService
 open ContactManager.Services.UpdateService
 open ContactManager.Services.SearchService
+open ContactManager.UI.ContactDialog
 
-let createMainForm (showDialog: Contact option -> ContactInput option) : Form =
+let createMainForm () : Form =
     let mutable contacts: ContactStore = Map.empty
     let navy = Color.FromArgb(23, 43, 66)
     let bg = Color.FromArgb(241, 245, 249)
