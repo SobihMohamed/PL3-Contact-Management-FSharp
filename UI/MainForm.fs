@@ -4,6 +4,7 @@ open System
 open System.Drawing
 open System.Windows.Forms
 open ContactManager.Domain
+open ContactManager.Infrastructure
 open ContactManager.Services.AddDeleteService
 open ContactManager.Services.UpdateService
 open ContactManager.Services.SearchService
@@ -11,6 +12,7 @@ open ContactManager.UI.ContactDialog
 
 let createMainForm () : Form =
     let mutable contacts: ContactStore = Map.empty
+    let dataFile = "contacts.json"
     let navy = Color.FromArgb(23, 43, 66)
     let bg = Color.FromArgb(241, 245, 249)
     let ink = Color.FromArgb(30, 41, 59)
@@ -167,6 +169,15 @@ let createMainForm () : Form =
     let showError (message: string) =
         MessageBox.Show(form, message, "Contact Management", MessageBoxButtons.OK, MessageBoxIcon.Warning) |> ignore
 
+    let loadInitialContacts () =
+        match JsonStorage.loadContacts dataFile with
+        | Ok loadedStore ->
+            contacts <- loadedStore
+            true
+        | Error message ->
+            showError message
+            false
+
     let refreshContacts () =
         let mode = if searchType.SelectedIndex = 1 then ByPhone else ByName
         let results = search mode searchInput.Text contacts
@@ -183,8 +194,11 @@ let createMainForm () : Form =
     let applyResult (result: Result<ContactStore, string>) =
         match result with
         | Ok updatedStore ->
-            contacts <- updatedStore
-            refreshContacts ()
+            match JsonStorage.saveContacts dataFile updatedStore with
+            | Ok () ->
+                contacts <- updatedStore
+                refreshContacts ()
+            | Error message -> showError message
         | Error message -> showError message
 
     let add () =
@@ -241,6 +255,16 @@ let createMainForm () : Form =
     root.Controls.Add(sidebar, 0, 0)
     root.Controls.Add(content, 1, 0)
     form.Controls.Add(root)
-    refreshContacts ()
-    updateSelection ()
+
+    if loadInitialContacts () then
+        refreshContacts ()
+        updateSelection ()
+        form.Shown.Add(fun _ ->
+            grid.CurrentCell <- null
+            grid.ClearSelection()
+            updateSelection ())
+    else
+        root.Enabled <- false
+        form.Shown.Add(fun _ -> form.Close())
+
     form
