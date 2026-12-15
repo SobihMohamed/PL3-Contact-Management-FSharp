@@ -4,61 +4,11 @@ open System
 open System.Net.Mail
 open ContactManager.Domain
 
-let private maxUsernameLength = 32
+let private maxNameLength = 32
 let private maxEmailLength = 254
 let private maxEmailLocalPartLength = 64
-
-// Keep this list limited to widely used public email providers. Add provider
-// domains here when the product decides to support them.
-let private supportedPublicEmailDomains =
-    set [
-        "gmail.com"
-        "googlemail.com"
-        "yahoo.com"
-        "yahoo.co.uk"
-        "yahoo.ca"
-        "yahoo.com.au"
-        "yahoo.co.in"
-        "yahoo.co.jp"
-        "yahoo.fr"
-        "yahoo.de"
-        "yahoo.es"
-        "yahoo.it"
-        "yahoo.com.br"
-        "yahoo.com.mx"
-        "yahoo.co.id"
-        "yahoo.com.sg"
-        "outlook.com"
-        "outlook.co.uk"
-        "outlook.fr"
-        "outlook.de"
-        "outlook.es"
-        "hotmail.com"
-        "hotmail.co.uk"
-        "hotmail.fr"
-        "hotmail.de"
-        "hotmail.es"
-        "live.com"
-        "live.co.uk"
-        "msn.com"
-        "icloud.com"
-        "me.com"
-        "mac.com"
-        "aol.com"
-        "proton.me"
-        "protonmail.com"
-        "gmx.com"
-        "gmx.net"
-        "gmx.de"
-        "zoho.com"
-        "yandex.com"
-        "yandex.ru"
-        "mail.com"
-        "fastmail.com"
-        "hey.com"
-        "tuta.com"
-        "tutanota.com"
-    ]
+let private maxEmailDomainLength = 253
+let private maxEmailDomainLabelLength = 63
 
 let private trimOrEmpty (value: string) =
     if isNull value then "" else value.Trim()
@@ -70,28 +20,33 @@ let private isAsciiLetter (character: char) =
 let private isAsciiDigit (character: char) =
     character >= '0' && character <= '9'
 
-/// Validates a username: letters, numbers, and underscores are allowed, but
-/// at least one letter is required so numeric- or symbol-only names are rejected.
-let validateUsername (value: string) : Result<string, string> =
-    let username = trimOrEmpty value
+/// Validates a contact name: Unicode letters, numbers, spaces, periods, and
+/// hyphens are allowed, but at least one letter is required so numeric or
+/// symbol-only names are rejected.
+let validateName (value: string) : Result<string, string> =
+    let name = trimOrEmpty value
 
-    if String.IsNullOrWhiteSpace username then
-        Error "Username is required."
-    elif username.Length > maxUsernameLength then
-        Error $"Username must be no longer than {maxUsernameLength} characters."
-    elif not (username |> Seq.forall (fun character -> Char.IsLetterOrDigit character || character = '_')) then
-        Error "Username may contain only letters, numbers, and underscores."
-    elif not (username |> Seq.exists (fun character -> Char.IsLetter character)) then
-        Error "Username must contain at least one letter."
+    if String.IsNullOrWhiteSpace name then
+        Error "Name is required."
+    elif name.Length > maxNameLength then
+        Error $"Name must be no longer than {maxNameLength} characters."
+    elif not (name |> Seq.forall (fun character ->
+                Char.IsLetterOrDigit character
+                || character = ' '
+                || character = '.'
+                || character = '-')) then
+        Error "Name may contain only letters, numbers, spaces, periods, and hyphens."
+    elif not (name |> Seq.exists Char.IsLetter) then
+        Error "Name must contain at least one letter."
     else
-        Ok username
+        Ok name
 
 let private isAllowedEmailLocalCharacter (character: char) =
     isAsciiLetter character
     || isAsciiDigit character
     || (match character with
         | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '/' | '='
-        | '?' | '^' | '_' | '`' | '{' | '|' | '}' | '~' -> true
+        | '.' | '?' | '^' | '_' | '`' | '{' | '|' | '}' | '~' -> true
         | _ -> false)
 
 let private isValidEmailLocalPart (localPart: string) =
@@ -103,14 +58,56 @@ let private isValidEmailLocalPart (localPart: string) =
     && (localPart |> Seq.forall isAllowedEmailLocalCharacter)
     && (localPart |> Seq.exists isAsciiLetter)
 
+let private isAllowedEmailDomainCharacter (character: char) =
+    isAsciiLetter character
+    || isAsciiDigit character
+    || character = '-'
+    || character = '.'
+
+let private isValidEmailDomain (domain: string) =
+    let labels = domain.Split('.')
+    let topLevelLabel = Array.last labels
+
+    domain.Length <= maxEmailDomainLength
+    && domain.Contains(".", StringComparison.Ordinal)
+    && not (domain.StartsWith(".", StringComparison.Ordinal))
+    && not (domain.EndsWith(".", StringComparison.Ordinal))
+    && not (domain.Contains("..", StringComparison.Ordinal))
+    && (domain |> Seq.forall isAllowedEmailDomainCharacter)
+    && (labels
+        |> Array.forall (fun label ->
+            label.Length > 0
+            && label.Length <= maxEmailDomainLabelLength
+            && label.[0] <> '-'
+            && label.[label.Length - 1] <> '-'))
+    // Rejects things like a@1.2: the TLD must be 2+ chars and not all digits.
+    && topLevelLabel.Length >= 2
+    && not (topLevelLabel |> Seq.forall isAsciiDigit)
+
 let private isFrameworkValidEmail (email: string) =
     // MailAddress provides a final framework parser check. The stricter checks
-    // in validateEmail reject display names and unsupported provider domains.
+    // in isValidEmail reject display names and malformed local/domain parts.
     try
         let parsed = MailAddress(email)
         String.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase)
     with
     | :? FormatException -> false
+
+let private isValidEmail (email: string) =
+    if String.IsNullOrWhiteSpace email || email.Length > maxEmailLength then
+        false
+    else
+        let atIndex = email.IndexOf('@')
+
+        if atIndex <= 0 || atIndex <> email.LastIndexOf('@') || atIndex = email.Length - 1 then
+            false
+        else
+            let localPart = email.Substring(0, atIndex)
+            let domain = email.Substring(atIndex + 1).ToLowerInvariant()
+
+            isValidEmailLocalPart localPart
+            && isValidEmailDomain domain
+            && isFrameworkValidEmail email
 
 let validateEmail (value: string) : Result<string, string> =
     let email = trimOrEmpty value
@@ -119,23 +116,10 @@ let validateEmail (value: string) : Result<string, string> =
         Error "Email is required."
     elif email.Length > maxEmailLength then
         Error $"Email must be no longer than {maxEmailLength} characters."
+    elif not (isValidEmail email) then
+        Error "Email must be valid and include at least one letter before @."
     else
-        let atIndex = email.IndexOf('@')
-
-        if atIndex <= 0 || atIndex <> email.LastIndexOf('@') || atIndex = email.Length - 1 then
-            Error "Email must be a valid address with one @ symbol."
-        else
-            let localPart = email.Substring(0, atIndex)
-            let domain = email.Substring(atIndex + 1).ToLowerInvariant()
-
-            if not (isValidEmailLocalPart localPart) then
-                Error "The part before @ must contain at least one letter and use valid email characters."
-            elif not (supportedPublicEmailDomains.Contains domain) then
-                Error "Use a supported public email provider, such as Gmail, Yahoo, or Outlook."
-            elif not (isFrameworkValidEmail email) then
-                Error "Email is invalid."
-            else
-                Ok email
+        Ok email
 
 let validateContactInput (input: ContactInput) : Result<ContactInput, string> =
     if isNull (box input) then
@@ -146,9 +130,9 @@ let validateContactInput (input: ContactInput) : Result<ContactInput, string> =
               Phone = trimOrEmpty input.Phone
               Email = trimOrEmpty input.Email }
 
-        match validateUsername normalized.Name with
+        match validateName normalized.Name with
         | Error message -> Error message
-        | Ok username ->
+        | Ok name ->
             let phone = normalized.Phone
 
             if phone.Length < 10
@@ -159,4 +143,4 @@ let validateContactInput (input: ContactInput) : Result<ContactInput, string> =
                 match validateEmail normalized.Email with
                 | Error message -> Error message
                 | Ok email ->
-                    Ok { normalized with Name = username; Email = email }
+                    Ok { normalized with Name = name; Email = email }
